@@ -1,0 +1,103 @@
+/* Gaya cetak nota thermal 58mm. Dipakai fase nota; disiapkan sejak fondasi. */
+
+.nota {
+  width: 48mm;
+  max-width: 100%;
+  background: #fff;
+  color: #000;
+  font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.35;
+  padding: 4mm 2mm;
+}
+
+.nota .nota-center {
+  text-align: center;
+}
+
+.nota .nota-title {
+  font-weight: 700;
+  font-size: 13px;
+}
+
+.nota .nota-rule {
+  border: 0;
+  border-top: 1px dashed #000;
+  margin: 3px 0;
+}
+
+.nota .nota-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.nota .nota-void {
+  text-align: center;
+  font-weight: 700;
+  font-size: 16px;
+  letter-spacing: 2px;
+}
+
+@media print {
+  @page {
+    size: 58mm auto;
+    margin: 0;
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  .nota,
+  .nota * {
+    visibility: visible;
+  }
+
+  .nota {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 48mm;
+    padding: 0 0 8mm;
+  }
+}
+
+@media print {
+  dialog.dialog {
+    position: static;
+    width: auto;
+    max-width: none;
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+    background: transparent;
+    overflow: visible;
+  }
+
+  .dialog-body {
+    display: block;
+    max-height: none;
+    padding: 0;
+    overflow: visible;
+  }
+
+  .dialog-actions {
+    display: none !important;
+  }
+
+  .receipt-preview {
+    display: block;
+    max-height: none;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    overflow: visible;
+  }
+
+  .receipt-preview .nota {
+    box-shadow: none;
+  }
+}

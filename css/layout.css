@@ -1,0 +1,495 @@
+/* Tata letak: layar autentikasi, cangkang aplikasi, sidebar, topbar, tab, konten */
+
+/* ===== Layar autentikasi (setup & PIN) ===== */
+.auth-screen {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: var(--space-5);
+  background: var(--bg);
+}
+
+.auth-panel {
+  width: min(100%, 440px);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-card);
+  padding: var(--space-6);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.auth-brand {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: var(--space-2);
+}
+
+.auth-brand img {
+  width: 64px;
+  height: 64px;
+}
+
+.auth-brand .store-name {
+  font-size: 22px;
+  font-weight: 500;
+}
+
+.auth-brand .store-sub {
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.user-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  justify-content: center;
+}
+
+.pin-dots {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+  min-height: 28px;
+}
+
+.pin-dot {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--border-strong);
+  background: transparent;
+  transition: background-color .15s ease, border-color .15s ease;
+}
+
+.pin-dot.filled {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.auth-error {
+  min-height: 22px;
+  text-align: center;
+  font-size: 14px;
+  color: var(--danger);
+}
+
+.auth-hint {
+  text-align: center;
+  font-size: 14px;
+  color: var(--text-muted);
+}
+
+.auth-actions {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.auth-actions > * {
+  flex: 1;
+}
+
+/* ===== Cangkang aplikasi ===== */
+.shell {
+  display: flex;
+  min-height: 100dvh;
+  height: 100dvh;
+  overflow: hidden;
+}
+
+.sidebar {
+  width: var(--sidebar-width);
+  flex: 0 0 var(--sidebar-width);
+  background: var(--surface-2);
+  border-right: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-3) var(--space-2);
+  gap: var(--space-2);
+  overflow-y: auto;
+}
+
+.sidebar-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  margin-bottom: var(--space-2);
+  min-width: 0;
+}
+
+.sidebar-brand img {
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+}
+
+.sidebar-brand .brand-text {
+  min-width: 0;
+}
+
+.sidebar-brand .brand-text strong {
+  display: block;
+  font-size: 15px;
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar-brand .brand-text span {
+  display: block;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.nav-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--radius-control);
+  background: transparent;
+  color: var(--text);
+  font-size: 15px;
+  text-align: left;
+  cursor: pointer;
+  width: 100%;
+  transition: background-color .15s ease, color .15s ease;
+}
+
+.nav-item svg {
+  flex: 0 0 auto;
+}
+
+.nav-item:hover {
+  background: rgba(255, 251, 240, .55);
+}
+
+.nav-item.active {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.nav-item .nav-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sidebar-foot {
+  border-top: 1px solid var(--border);
+  padding-top: var(--space-2);
+}
+
+.sidebar-foot .nav-item {
+  color: var(--danger);
+}
+
+.sidebar-foot .nav-item:hover {
+  background: var(--danger-bg);
+}
+
+.tab-chip .tab-label {
+  border: 0;
+  background: transparent;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+/* ===== Area utama ===== */
+.main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-3) var(--space-5);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  min-height: 64px;
+}
+
+.topbar-title {
+  font-size: 20px;
+  font-weight: 500;
+  flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.topbar-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  flex: 0 0 auto;
+}
+
+.topbar-clock {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-muted);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.topbar-user {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-radius: 999px;
+  background: var(--surface-2);
+  font-size: 14px;
+}
+
+.avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  font-weight: 500;
+  flex: 0 0 auto;
+}
+
+.role-tag {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* ===== Tab modul ===== */
+.tabbar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-5);
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+  overflow-x: auto;
+  min-height: 46px;
+}
+
+.tab-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex: 0 0 auto;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  border-radius: 999px;
+  padding: 2px 2px 2px 12px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.tab-chip.active {
+  border-color: var(--accent);
+  background: var(--surface-2);
+}
+
+.tab-chip .tab-close {
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-muted);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+
+.tab-chip .tab-close:hover {
+  background: var(--border);
+  color: var(--text);
+}
+
+/* ===== Konten ===== */
+.content {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-5);
+}
+
+.content:focus {
+  outline: none;
+}
+
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+.page-head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+  flex-wrap: wrap;
+}
+
+.page-head .page-head-text {
+  flex: 1;
+  min-width: 220px;
+}
+
+.page-head p {
+  color: var(--text-muted);
+  margin-top: var(--space-1);
+}
+
+/* ===== Responsif ===== */
+@media (max-width: 900px) {
+  .sidebar {
+    width: var(--sidebar-width-small);
+    flex-basis: var(--sidebar-width-small);
+    align-items: stretch;
+    padding: var(--space-2) 6px;
+  }
+
+  .sidebar-brand {
+    justify-content: center;
+    padding: var(--space-2) 0;
+  }
+
+  .sidebar-brand .brand-text,
+  .nav-item .nav-label {
+    display: none;
+  }
+
+  .nav-item {
+    justify-content: center;
+    padding: 0;
+  }
+
+  .content {
+    padding: var(--space-4);
+  }
+
+  .topbar {
+    padding: var(--space-3) var(--space-4);
+  }
+}
+
+@media (max-width: 720px) {
+  .shell {
+    flex-direction: column;
+  }
+
+  .sidebar {
+    order: 2;
+    width: 100%;
+    flex: 0 0 auto;
+    height: auto;
+    flex-direction: row;
+    align-items: center;
+    gap: 2px;
+    padding: 6px;
+    border-right: 0;
+    border-top: 1px solid var(--border);
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .sidebar-brand {
+    display: none;
+  }
+
+  .nav-list {
+    flex-direction: row;
+    flex: 1 1 auto;
+    gap: 2px;
+  }
+
+  .nav-item {
+    flex-direction: column;
+    gap: 2px;
+    min-width: 60px;
+    min-height: 52px;
+    padding: 4px 6px;
+    font-size: 11px;
+  }
+
+  .nav-item .nav-label {
+    display: block;
+    font-size: 11px;
+    max-width: 64px;
+  }
+
+  .sidebar-foot {
+    border-top: 0;
+    padding-top: 0;
+    flex: 0 0 auto;
+  }
+
+  .sidebar-foot .nav-item {
+    min-width: 56px;
+  }
+
+  .main {
+    order: 1;
+    min-height: 0;
+  }
+
+  .topbar-clock {
+    display: none;
+  }
+
+  .topbar {
+    min-height: 56px;
+    padding: var(--space-2) var(--space-3);
+    gap: var(--space-2);
+  }
+
+  .topbar-title {
+    font-size: 18px;
+  }
+
+  .tabbar {
+    padding: var(--space-2) var(--space-3);
+  }
+
+  .content {
+    padding: var(--space-3);
+  }
+
+  .auth-screen {
+    padding: var(--space-3);
+  }
+
+  .auth-panel {
+    padding: var(--space-4);
+  }
+}
