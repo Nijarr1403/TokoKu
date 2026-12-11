@@ -4,6 +4,7 @@ import * as service from './service.js';
 import { computeCartTotals, validatePayment } from './logic.js';
 import { openSaleReceipt, openShiftReceipt } from '../nota/receipt.js';
 import { store } from '../../core/store.js';
+import { noteField } from '../../core/note.js';
 import { icon, el, clear, toast, openDialog } from '../../core/ui.js';
 import { rupiah, parseRupiah, formatDateTime } from '../../core/format.js';
 
@@ -891,7 +892,7 @@ export async function render(container) {
 
       const openingInput = el('input', { class: 'input', inputmode: 'numeric', value: '0' });
       const physicalInput = el('input', { class: 'input', inputmode: 'numeric', value: '0' });
-      const noteInput = el('textarea', { class: 'textarea', maxlength: '200', placeholder: 'Catatan (opsional)' });
+      const shiftNote = noteField({ context: 'shift', label: 'Catatan', multiline: true, span2: true });
       const live = el('div', { class: 'shift-summary span-2' });
       const errors = errorBox();
 
@@ -929,7 +930,7 @@ export async function render(container) {
         field('Modal awal laci', openingInput),
         field('Uang fisik dihitung', physicalInput),
         live,
-        field('Catatan', noteInput, { span2: true }),
+        shiftNote.node,
         errors.node
       );
       content.appendChild(form);
@@ -945,7 +946,7 @@ export async function render(container) {
           const shift = await service.closeShift({
             openingCash: openingInput.value,
             physicalCash: physicalInput.value,
-            note: noteInput.value
+            note: shiftNote.value
           });
           handle.close();
           toast('Kasir ditutup', 'success');

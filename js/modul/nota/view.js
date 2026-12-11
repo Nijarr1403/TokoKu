@@ -3,6 +3,7 @@
 import * as service from './service.js';
 import { openSaleReceipt, openShiftReceipt } from './receipt.js';
 import { store } from '../../core/store.js';
+import { noteField } from '../../core/note.js';
 import { el, clear, toast, openDialog, confirmDialog, emptyState, icon } from '../../core/ui.js';
 import { rupiah, formatDateTime, formatDate } from '../../core/format.js';
 import { paymentLabel } from '../kasir/logic.js';
@@ -283,9 +284,12 @@ export async function render(container) {
 }
 
 function openVoidDialog(sale, onDone) {
-  const reason = el('textarea', {
-    class: 'textarea',
-    maxlength: '200',
+  const reason = noteField({
+    context: 'voidSale',
+    label: 'Alasan void',
+    multiline: true,
+    span2: true,
+    required: true,
     placeholder: 'Contoh: salah input barang'
   });
   const errors = errorBox();
@@ -295,10 +299,9 @@ function openVoidDialog(sale, onDone) {
       class: 'inline-note danger span-2',
       text: `Void ${sale.number} akan mengembalikan stok dan membatalkan utang terkait. Tindakan ini tidak bisa dibatalkan.`
     }),
-    el('div', { class: 'field span-2' }, [el('label', { for: 'void-reason', text: 'Alasan void' }), reason]),
+    reason.node,
     errors.node
   );
-  reason.id = 'void-reason';
 
   openDialog({
     title: 'Void nota',

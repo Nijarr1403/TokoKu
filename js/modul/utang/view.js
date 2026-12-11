@@ -3,6 +3,7 @@
 import * as service from './service.js';
 import { openDebtPaymentReceipt } from '../nota/receipt.js';
 import { store } from '../../core/store.js';
+import { noteField } from '../../core/note.js';
 import { el, clear, toast, openDialog, emptyState, icon } from '../../core/ui.js';
 import { rupiah, parseRupiah, formatDate, formatDateTime } from '../../core/format.js';
 
@@ -370,7 +371,7 @@ async function openPayDialog(debtId, onChanged) {
     inputmode: 'numeric',
     value: String(debt.remaining)
   });
-  const noteInput = el('input', { class: 'input', maxlength: '200', placeholder: 'Catatan (opsional)' });
+  const noteInput = noteField({ context: 'debtPayment', label: 'Catatan' });
   const errors = errorBox();
   const form = el('div', { class: 'form-grid' });
   form.append(
@@ -379,7 +380,7 @@ async function openPayDialog(debtId, onChanged) {
       text: `${debt.partyName} · sisa ${rupiah(debt.remaining)} dari ${rupiah(debt.amount)}`
     }),
     field('Jumlah bayar', amountInput, { hint: 'Tidak boleh melebihi sisa utang.' }),
-    field('Catatan', noteInput),
+    noteInput.node,
     errors.node
   );
 

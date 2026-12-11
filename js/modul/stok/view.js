@@ -3,6 +3,7 @@
 import * as service from './service.js';
 import { CSV_TEMPLATE } from './csv.js';
 import { store } from '../../core/store.js';
+import { noteField } from '../../core/note.js';
 import { icon, el, clear, toast, openDialog, confirmDialog, emptyState } from '../../core/ui.js';
 import { rupiah, parseRupiah, formatDateTime } from '../../core/format.js';
 
@@ -636,9 +637,12 @@ function openOpnameDialog({ product, onSaved }) {
     value: String(product.stock),
     required: true
   });
-  const reasonInput = el('textarea', {
-    class: 'textarea',
-    maxlength: '200',
+  const reasonInput = noteField({
+    context: 'opname',
+    label: 'Alasan',
+    multiline: true,
+    span2: true,
+    required: true,
     placeholder: 'Contoh: hasil hitung fisik rak depan'
   });
   const errors = errorBox();
@@ -650,7 +654,7 @@ function openOpnameDialog({ product, onSaved }) {
       text: `${product.name} — stok sistem ${product.stock} ${product.baseUnitName}.`
     }),
     field('Hitungan fisik', countInput),
-    field('Alasan', reasonInput, { span2: true }),
+    reasonInput.node,
     errors.node
   );
 

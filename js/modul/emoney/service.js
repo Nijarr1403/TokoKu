@@ -458,7 +458,79 @@ export async function getTransaction(id) {
   const payments = (await db.getAll('payments')).filter((row) => row.refType === 'emoney' && row.refId === id);
   const debts = (await db.getAll('debts')).filter((row) => row.emoneyId === id);
   const ledger = (await db.getAll('emoneyLedger')).filter((row) => row.refType === 'emoney' && row.refId === id);
-  return { transaction, payments, debts, ledger };
+  const sale = transaction.saleId ? await db.get('sales', transaction.saleId) : null;
+  const saleItems = sale
+    ? (await db.getAll('saleItems')).filter((row) => row.saleId === sale.id)
+    : [];
+  return { transaction, payments, debts, ledger, sale, saleItems };
+}
+
+// Nota kasir hari yang sama, untuk dipilih saat menggabung nota.
+export async function listCombineSales(dateKeyFilter) {
+  requireUser();
+  const key = clean(dateKeyFilter);
+  if (!key) throw new Error('Tanggal transaksi tidak diketahui.');
+  const rows = (await db.getAll('sales'))
+    .filter((sale) => sale.dateKey === key && sale.status !== 'void')
+    .sort((a, b) => String(b.at).localeCompare(String(a.at)))
+    .slice(0, 20);
+  return rows.map((sale) => ({
+    id: sale.id,
+    number: sale.number,
+    at: sale.at,
+    total: sale.total,
+    cashierName: sale.cashierName || ''
+  }));
+}
+
+// Transaksi e-money beserta nota kasir yang digabung.
+export async function getCombinedData(transactionId) {
+  requireUser();
+  const transaction = await db.get('emoneyTransactions', transactionId);
+  if (!transaction) throw new Error('Transaksi e-money tidak ditemukan.');
+  if (!transaction.saleId) return { transaction, sale: null, items: [] };
+  const sale = await db.get('sales', transaction.saleId);
+  if (!sale) return { transaction, sale: null, items: [] };
+  const items = (await db.getAll('saleItems')).filter((row) => row.saleId === sale.id);
+  return { transaction, sale, items };
+}
+
+// Simpan atau lepas pasangan transaksi e-money dengan nota kasir.
+export async function linkSale(transactionId, saleId) {
+  requireUser();
+  const transaction = await db.get('emoneyTransactions', transactionId);
+  if (!transaction) throw new Error('Transaksi e-money tidak ditemukan.');
+  if (transaction.status !== 'success') throw new Error('Hanya transaksi berhasil yang bisa digabung.');
+  const now = nowIso();
+
+  if (!saleId) {
+    const updated = { ...transaction, saleId: null, updatedAt: now };
+    await db.put('emoneyTransactions', updated);
+    await audit.log({
+      action: 'Lepas nota gabungan',
+      target: transactionId,
+      after: { saleId: null }
+    });
+    return updated;
+  }
+
+  const sale = await db.get('sales', saleId);
+  if (!sale) throw new Error('Nota kasir tidak ditemukan.');
+  if (sale.status === 'void') throw new Error('Nota kasir itu sudah dibatalkan.');
+  if (sale.dateKey !== transaction.dateKey) throw new Error('Nota kasir harus dari hari yang sama.');
+
+  const used = (await db.getAll('emoneyTransactions'))
+    .find((row) => row.saleId === saleId && row.id !== transactionId);
+  if (used) throw new Error(`Nota itu sudah digabung ke ${used.number}.`);
+
+  const updated = { ...transaction, saleId, updatedAt: now };
+  await db.put('emoneyTransactions', updated);
+  await audit.log({
+    action: 'Gabung nota e-money',
+    target: transactionId,
+    after: { saleId, saleNumber: sale.number }
+  });
+  return updated;
 }
 
 function makePayment(transaction, debt) {

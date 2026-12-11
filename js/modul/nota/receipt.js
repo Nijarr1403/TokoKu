@@ -169,6 +169,93 @@ export function openSaleReceipt({ sale, items, settings, copy = false }) {
   });
 }
 
+// Nota gabungan: satu struk untuk penjualan barang dan transaksi e-money.
+// Data tetap dua transaksi terpisah; ini hanya tampilan cetak.
+export function buildCombinedReceipt({ sale, items, emoney, settings, copy = false }) {
+  const root = el('div', { class: 'nota' });
+  const saleVoid = sale.status === 'void';
+  const emoneyVoid = emoney.status === 'void' || emoney.status === 'failed';
+
+  if (copy) root.appendChild(center('SALINAN', 'nota-copy'));
+  if (saleVoid || emoneyVoid) root.appendChild(center('VOID', 'nota-void'));
+
+  root.appendChild(center(settings?.storeName || 'TokoKu', 'nota-title'));
+  root.appendChild(center('NOTA GABUNGAN'));
+  if (settings?.receipt?.showAddress && settings.address) {
+    root.appendChild(center(settings.address));
+  }
+  if (settings?.phone) root.appendChild(center(settings.phone));
+  root.appendChild(rule());
+
+  root.appendChild(line('No belanja', sale.number));
+  root.appendChild(line('No e-money', emoney.number));
+  root.appendChild(line('Tanggal', formatDateTime(sale.at)));
+  root.appendChild(line('Kasir', sale.cashierName || '-'));
+  if (sale.customerName) root.appendChild(line('Pelanggan', sale.customerName));
+  root.appendChild(rule());
+
+  root.appendChild(center('BELANJA'));
+  for (const item of items) {
+    root.appendChild(el('div', { class: 'nota-item-name', text: item.productName }));
+    root.appendChild(line(
+      `${item.qty} ${item.unitName} x ${rupiah(item.unitPrice)}`,
+      rupiah(item.lineTotal)
+    ));
+    if (item.discountAmount > 0) {
+      root.appendChild(line('  Diskon', `-${rupiah(item.discountAmount)}`));
+    }
+  }
+  if (sale.lineDiscount > 0) root.appendChild(line('Diskon item', `-${rupiah(sale.lineDiscount)}`));
+  if (sale.noteDiscount > 0) root.appendChild(line('Diskon nota', `-${rupiah(sale.noteDiscount)}`));
+  root.appendChild(line('Subtotal belanja', rupiah(sale.total)));
+
+  root.appendChild(rule());
+  root.appendChild(center('E-MONEY'));
+  root.appendChild(line('Layanan', emoney.serviceName || '-'));
+  if (emoney.customerRef) root.appendChild(line('Nomor/ID', emoney.customerRef));
+  if (emoney.nominal > 0) root.appendChild(line('Nominal', rupiah(emoney.nominal)));
+  if (emoney.adminFee > 0) root.appendChild(line('Biaya admin', rupiah(emoney.adminFee)));
+  root.appendChild(line('Subtotal e-money', rupiah(emoney.total)));
+
+  root.appendChild(rule());
+  const grandTotal = (saleVoid ? 0 : Number(sale.total || 0))
+    + (emoneyVoid ? 0 : Number(emoney.total || 0));
+  root.appendChild(line('TOTAL GABUNGAN', rupiah(grandTotal), 'nota-total'));
+
+  if (sale.payment?.method && !saleVoid) {
+    root.appendChild(line('Bayar belanja', paymentLabel(sale.payment.method)));
+  }
+  if (emoney.payment?.method && !emoneyVoid) {
+    root.appendChild(line('Bayar e-money', paymentLabel(emoney.payment.method)));
+  }
+
+  if (saleVoid) {
+    root.appendChild(rule());
+    root.appendChild(center('BELANJA DIBATALKAN'));
+    if (sale.voidReason) root.appendChild(center(sale.voidReason));
+  }
+  if (emoneyVoid) {
+    root.appendChild(rule());
+    root.appendChild(center('E-MONEY DIBATALKAN'));
+    const note = emoney.voidReason || emoney.failedNote;
+    if (note) root.appendChild(center(note));
+  }
+
+  root.appendChild(rule());
+  if (settings?.receipt?.footer) root.appendChild(center(settings.receipt.footer));
+  root.appendChild(el('div', { class: 'nota-bottom-space' }));
+  return root;
+}
+
+export function openCombinedReceipt({ sale, items, emoney, settings, copy = false }) {
+  const node = buildCombinedReceipt({ sale, items, emoney, settings, copy });
+  receiptDialog({
+    title: copy ? 'Salinan nota gabungan' : 'Nota gabungan',
+    node,
+    settings
+  });
+}
+
 export function openShiftReceipt({ shift, settings }) {
   const node = buildShiftReceipt({ shift, settings });
   receiptDialog({

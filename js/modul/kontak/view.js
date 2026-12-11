@@ -2,6 +2,7 @@
 
 import * as service from './service.js';
 import { store } from '../../core/store.js';
+import { noteField } from '../../core/note.js';
 import { el, clear, toast, openDialog, confirmDialog, emptyState, icon } from '../../core/ui.js';
 import { rupiah, formatDate } from '../../core/format.js';
 
@@ -276,13 +277,13 @@ export function openContactForm({ type = 'customer', contact = null, onSaved = n
   const phoneInput = el('input', { class: 'input', type: 'tel', value: contact?.phone || '', maxlength: '30' });
   const addressInput = el('textarea', { class: 'textarea', maxlength: '200' });
   addressInput.value = contact?.address || '';
-  const noteInput = el('input', { class: 'input', value: contact?.note || '', maxlength: '200' });
+  const noteInput = noteField({ context: 'contact', label: 'Catatan singkat', value: contact?.note || '' });
   const errors = errorBox();
 
   form.append(
     field(`Nama ${label.toLowerCase()}`, nameInput, { span2: true }),
     field('Telepon', phoneInput),
-    field('Catatan singkat', noteInput),
+    noteInput.node,
     field('Alamat', addressInput, { span2: true }),
     errors.node
   );

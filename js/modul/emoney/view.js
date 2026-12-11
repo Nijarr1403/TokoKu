@@ -1,10 +1,11 @@
 // Tampilan E-Money: transaksi, riwayat, saldo mitra, dan panel admin.
 
 import * as service from './service.js';
-import { openEmoneyReceipt } from '../nota/receipt.js';
+import { openEmoneyReceipt, openCombinedReceipt } from '../nota/receipt.js';
 import * as kontakService from '../kontak/service.js';
 import { openContactForm } from '../kontak/view.js';
 import { store } from '../../core/store.js';
+import { noteField } from '../../core/note.js';
 import { el, clear, toast, openDialog, confirmDialog, emptyState, icon } from '../../core/ui.js';
 import { rupiah, parseRupiah, formatDate, formatDateTime } from '../../core/format.js';
 import { paymentLabel } from '../kasir/logic.js';
@@ -346,7 +347,7 @@ export async function render(container) {
         ['pending', 'Pending'],
         ['failed', 'Gagal']
       ], 'success');
-      const noteInput = el('textarea', { class: 'textarea', maxlength: '200', placeholder: 'Catatan (opsional)' });
+      const txNote = noteField({ context: 'emoney', label: 'Catatan', multiline: true, span2: true });
       const summary = el('div', { class: 'emoney-summary span-2' });
       const errors = errorBox();
 
@@ -413,7 +414,7 @@ export async function render(container) {
         field('Pembayaran', methodSelect),
         customerField,
         dueField,
-        field('Catatan', noteInput, { span2: true }),
+        txNote.node,
         summary,
         errors.node
       );
@@ -434,7 +435,7 @@ export async function render(container) {
               customerId: methodSelect.value === 'debt' ? customerSelect.value : '',
               dueDate: methodSelect.value === 'debt' ? dueInput.value : ''
             },
-            note: noteInput.value
+            note: txNote.value
           });
           toast('Transaksi e-money disimpan', 'success');
           await reloadCatalog();
@@ -548,6 +549,18 @@ export async function render(container) {
           openEmoneyReceipt({ transaction: row, settings: store.state.settings });
         });
         actions.appendChild(printButton);
+        if (row.status === 'success') {
+          const combineButton = el('button', {
+            type: 'button',
+            class: 'btn btn-secondary btn-sm',
+            text: row.saleId ? 'Gabungan' : 'Gabung'
+          });
+          combineButton.addEventListener('click', () => {
+            if (row.saleId) openCombinedFor(row);
+            else openCombinePicker(row);
+          });
+          actions.appendChild(combineButton);
+        }
         actionCell.appendChild(actions);
         trBody.appendChild(actionCell);
         tbody.appendChild(trBody);
@@ -555,6 +568,97 @@ export async function render(container) {
       table.append(thead, tbody);
       wrap.appendChild(table);
       return wrap;
+    }
+
+    async function openCombinedFor(transaction) {
+      try {
+        const data = await service.getCombinedData(transaction.id);
+        if (!data.sale) throw new Error('Nota kasir tidak ditemukan.');
+        openCombinedReceipt({
+          sale: data.sale,
+          items: data.items,
+          emoney: data.transaction,
+          settings: store.state.settings
+        });
+      } catch (error) {
+        toast(error.message, 'danger');
+      }
+    }
+
+    async function openCombinePicker(transaction) {
+      let candidates;
+      try {
+        candidates = await service.listCombineSales(transaction.dateKey);
+      } catch (error) {
+        toast(error.message, 'danger');
+        return;
+      }
+      if (candidates.length === 0) {
+        toast('Tidak ada nota kasir hari ini.', 'info');
+        return;
+      }
+
+      const select = el('select', { class: 'select' });
+      select.appendChild(el('option', { value: '', text: 'Pilih nota kasir' }));
+      for (const sale of candidates) {
+        select.appendChild(el('option', {
+          value: sale.id,
+          text: `${sale.number} · ${formatDateTime(sale.at)} · ${rupiah(sale.total)}`
+        }));
+      }
+      const preview = el('div', { class: 'inline-note span-2', hidden: true });
+      const updatePreview = () => {
+        const sale = candidates.find((item) => item.id === select.value);
+        preview.hidden = !sale;
+        if (sale) {
+          preview.textContent = `${sale.number} oleh ${sale.cashierName || '-'} · ${rupiah(sale.total)}. Total gabungan ${rupiah(Number(sale.total || 0) + Number(transaction.total || 0))}.`;
+        }
+      };
+      select.addEventListener('change', updatePreview);
+
+      const errors = errorBox();
+      const form = el('div', { class: 'form-grid' });
+      form.append(
+        el('p', {
+          class: 'inline-note span-2',
+          text: `Transaksi ${transaction.number} (${rupiah(transaction.total)}) akan dicetak bersama satu nota kasir hari ini.`
+        }),
+        field('Nota kasir', select, { span2: true }),
+        preview,
+        errors.node
+      );
+
+      openDialog({
+        title: 'Gabung nota kasir',
+        content: form,
+        actions: [
+          { label: 'Batal', kind: 'secondary' },
+          {
+            label: 'Gabung & cetak',
+            kind: 'primary',
+            onClick: async ({ button }) => {
+              errors.hide();
+              if (!select.value) {
+                errors.show('Pilih nota kasir dulu.');
+                return false;
+              }
+              button.disabled = true;
+              try {
+                await service.linkSale(transaction.id, select.value);
+                toast('Nota digabung', 'success');
+                await loadHistory();
+                await openCombinedFor(transaction);
+                return true;
+              } catch (error) {
+                errors.show(error.message);
+                return false;
+              } finally {
+                button.disabled = false;
+              }
+            }
+          }
+        ]
+      });
     }
 
     async function openTransactionDetail(id) {
@@ -598,6 +702,13 @@ export async function render(container) {
         }));
       }
 
+      if (detail.sale) {
+        content.appendChild(el('div', {
+          class: 'inline-note',
+          text: `Digabung dengan nota ${detail.sale.number} (${rupiah(detail.sale.total)}).`
+        }));
+      }
+
       const actions = [
         { label: 'Tutup', kind: 'secondary' },
         {
@@ -617,6 +728,42 @@ export async function render(container) {
           }
         }
       ];
+      if (transaction.status === 'success') {
+        if (detail.sale) {
+          actions.push({
+            label: 'Cetak gabungan',
+            kind: 'secondary',
+            onClick: () => {
+              openCombinedFor(transaction);
+              return false;
+            }
+          });
+          actions.push({
+            label: 'Lepas gabung',
+            kind: 'secondary',
+            onClick: async () => {
+              try {
+                await service.linkSale(transaction.id, null);
+                toast('Gabungan dilepas', 'success');
+                await loadHistory();
+                return true;
+              } catch (error) {
+                toast(error.message, 'danger');
+                return false;
+              }
+            }
+          });
+        } else {
+          actions.push({
+            label: 'Gabung nota',
+            kind: 'secondary',
+            onClick: () => {
+              openCombinePicker(transaction);
+              return false;
+            }
+          });
+        }
+      }
       if (isAdmin() && transaction.status === 'pending') {
         actions.push({
           label: 'Tandai berhasil',
@@ -669,7 +816,13 @@ export async function render(container) {
     }
 
     function openFailedDialog(transaction, onDone) {
-      const note = el('textarea', { class: 'textarea', maxlength: '200', placeholder: 'Contoh: pulsa gagal dari mitra' });
+      const note = noteField({
+        context: 'emoneyFailed',
+        label: 'Alasan gagal',
+        multiline: true,
+        span2: true,
+        placeholder: 'Contoh: pulsa gagal dari mitra'
+      });
       const errors = errorBox();
       const content = el('div', { class: 'form-grid' });
       content.append(
@@ -677,7 +830,7 @@ export async function render(container) {
           class: 'inline-note danger span-2',
           text: 'Tandai gagal akan mengembalikan saldo mitra dan membatalkan pembayaran/utang terkait.'
         }),
-        el('div', { class: 'field span-2' }, [el('label', { text: 'Alasan gagal' }), note]),
+        note.node,
         errors.node
       );
       openDialog({
@@ -709,7 +862,14 @@ export async function render(container) {
     }
 
     function openVoidDialog(transaction, onDone) {
-      const reason = el('textarea', { class: 'textarea', maxlength: '200', placeholder: 'Contoh: salah input nominal' });
+      const reason = noteField({
+        context: 'voidEmoney',
+        label: 'Alasan void',
+        multiline: true,
+        span2: true,
+        required: true,
+        placeholder: 'Contoh: salah input nominal'
+      });
       const errors = errorBox();
       const content = el('div', { class: 'form-grid' });
       content.append(
@@ -717,7 +877,7 @@ export async function render(container) {
           class: 'inline-note danger span-2',
           text: `Void ${transaction.number} akan mengembalikan saldo mitra dan membatalkan pembayaran atau utang terkait.`
         }),
-        el('div', { class: 'field span-2' }, [el('label', { text: 'Alasan void' }), reason]),
+        reason.node,
         errors.node
       );
       openDialog({
@@ -1028,13 +1188,13 @@ export async function render(container) {
 
     function openTopUpDialog(partner, onDone) {
       const amount = el('input', { class: 'input', inputmode: 'numeric', value: '0' });
-      const note = el('input', { class: 'input', maxlength: '200', placeholder: 'Catatan (opsional)' });
+      const note = noteField({ context: 'topup', label: 'Catatan' });
       const errors = errorBox();
       const form = el('div', { class: 'form-grid' });
       form.append(
         el('div', { class: 'inline-note span-2', text: `Saldo ${partner.name} saat ini ${rupiah(partner.balance)}.` }),
         field('Jumlah top up', amount),
-        field('Catatan', note),
+        note.node,
         errors.node
       );
       openDialog({
@@ -1067,7 +1227,7 @@ export async function render(container) {
 
     function openReconcileDialog(partner, onDone) {
       const actual = el('input', { class: 'input', inputmode: 'numeric', value: String(partner.balance || 0) });
-      const note = el('input', { class: 'input', maxlength: '200', placeholder: 'Contoh: hitung ulang aplikasi mitra' });
+      const note = noteField({ context: 'reconcile', label: 'Catatan', placeholder: 'Contoh: hitung ulang aplikasi mitra' });
       const errors = errorBox();
       const form = el('div', { class: 'form-grid' });
       form.append(
@@ -1076,7 +1236,7 @@ export async function render(container) {
           text: `Saldo sistem ${partner.name} ${rupiah(partner.balance)}. Isi saldo aktual hasil rekonsiliasi.`
         }),
         field('Saldo aktual', actual),
-        field('Catatan', note),
+        note.node,
         errors.node
       );
       openDialog({

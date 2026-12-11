@@ -7,6 +7,7 @@ import { openContactForm } from '../kontak/view.js';
 import * as stokService from '../stok/service.js';
 import { openPurchaseReceipt } from '../nota/receipt.js';
 import { store } from '../../core/store.js';
+import { noteField } from '../../core/note.js';
 import { el, clear, toast, openDialog, confirmDialog, emptyState, icon } from '../../core/ui.js';
 import { rupiah, parseRupiah, formatDate, formatDateTime } from '../../core/format.js';
 
@@ -407,7 +408,7 @@ async function openPurchaseForm({ onSaved = null } = {}) {
   );
   const dueInput = el('input', { class: 'input', type: 'date' });
   const dueField = field('Jatuh tempo hutang (opsional)', dueInput);
-  const noteInput = el('textarea', { class: 'textarea', maxlength: '200', placeholder: 'Catatan (opsional)' });
+  const purchaseNote = noteField({ context: 'purchase', label: 'Catatan', multiline: true, span2: true });
   const errors = errorBox();
 
   methodSelect.addEventListener('change', () => {
@@ -425,7 +426,7 @@ async function openPurchaseForm({ onSaved = null } = {}) {
     totalLine,
     field('Pembayaran', methodSelect),
     dueField,
-    field('Catatan', noteInput, { span2: true }),
+    purchaseNote.node,
     errors.node
   );
 
@@ -474,7 +475,7 @@ async function openPurchaseForm({ onSaved = null } = {}) {
                 method: methodSelect.value,
                 dueDate: methodSelect.value === 'debt' ? dueInput.value : ''
               },
-              note: noteInput.value
+              note: purchaseNote.value
             });
             toast('Barang masuk disimpan', 'success');
             if (typeof onSaved === 'function') onSaved();
@@ -597,9 +598,12 @@ function detailItem(label, value) {
 }
 
 function openVoidPurchase(purchase, onChanged) {
-  const reason = el('textarea', {
-    class: 'textarea',
-    maxlength: '200',
+  const reason = noteField({
+    context: 'voidPurchase',
+    label: 'Alasan void',
+    multiline: true,
+    span2: true,
+    required: true,
     placeholder: 'Contoh: salah input jumlah barang'
   });
   const errors = errorBox();
@@ -609,10 +613,9 @@ function openVoidPurchase(purchase, onChanged) {
       class: 'inline-note danger span-2',
       text: `Void ${purchase.number} akan mengurangi stok yang pernah masuk dan membatalkan hutang supplier terkait. Harga beli tidak dikembalikan.`
     }),
-    el('div', { class: 'field span-2' }, [el('label', { for: 'void-beli', text: 'Alasan void' }), reason]),
+    reason.node,
     errors.node
   );
-  reason.id = 'void-beli';
 
   openDialog({
     title: 'Void barang masuk',

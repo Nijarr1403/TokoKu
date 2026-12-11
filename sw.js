@@ -1,6 +1,6 @@
 // Service worker TokoKu: cache-first untuk seluruh aset lokal agar bekerja offline.
 
-const CACHE_NAME = 'tokoku-v10';
+const CACHE_NAME = 'tokoku-v11';
 
 const ASSETS = [
   './',
@@ -22,6 +22,7 @@ const ASSETS = [
   './js/core/backup.js',
   './js/core/audit.js',
   './js/core/rawbt.js',
+  './js/core/note.js',
   './js/modul/dashboard/index.js',
   './js/modul/dashboard/view.js',
   './js/modul/dashboard/service.js',
