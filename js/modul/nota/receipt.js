@@ -1,8 +1,9 @@
 // Pembuat pratinjau nota thermal 58 mm dan laporan shift.
 
-import { el, openDialog } from '../../core/ui.js';
+import { el, openDialog, toast } from '../../core/ui.js';
 import { rupiah, formatDateTime, formatDate } from '../../core/format.js';
 import { paymentLabel } from '../kasir/logic.js';
+import { getPrinterSettings, receiptToEscPos, sendToBridge } from '../../core/rawbt.js';
 
 function rule() {
   return el('hr', { class: 'nota-rule' });
@@ -111,31 +112,60 @@ export function buildShiftReceipt({ shift, settings }) {
   return root;
 }
 
-function receiptDialog({ title, node }) {
+function receiptDialog({ title, node, settings }) {
   const wrap = el('div', { class: 'receipt-preview' });
   wrap.appendChild(node);
-  openDialog({
-    title,
-    content: wrap,
-    actions: [
-      { label: 'Tutup', kind: 'secondary' },
-      {
-        label: 'Cetak',
-        kind: 'primary',
-        onClick: () => {
-          setTimeout(() => window.print(), 60);
+
+  const printer = getPrinterSettings(settings || {});
+  const printBrowser = () => {
+    setTimeout(() => window.print(), 60);
+    return false;
+  };
+
+  const actions = [{ label: 'Tutup', kind: 'secondary' }];
+
+  if (printer.mode === 'bridge') {
+    actions.push({
+      label: 'Cetak browser',
+      kind: 'secondary',
+      onClick: printBrowser
+    });
+    actions.push({
+      label: 'Cetak Bluetooth',
+      kind: 'primary',
+      onClick: async ({ button }) => {
+        button.disabled = true;
+        button.textContent = 'Mengirim…';
+        try {
+          const bytes = receiptToEscPos(node, { columns: printer.columns });
+          const result = await sendToBridge(bytes, printer);
+          toast(`Nota terkirim (${result.bytesSent} byte)`, 'success');
+          return true;
+        } catch (error) {
+          toast(error.message, 'danger');
+          button.disabled = false;
+          button.textContent = 'Cetak Bluetooth';
           return false;
         }
       }
-    ]
-  });
+    });
+  } else {
+    actions.push({
+      label: 'Cetak',
+      kind: 'primary',
+      onClick: printBrowser
+    });
+  }
+
+  openDialog({ title, content: wrap, actions });
 }
 
 export function openSaleReceipt({ sale, items, settings, copy = false }) {
   const node = buildSaleReceipt({ sale, items, settings, copy });
   receiptDialog({
     title: copy ? `Salinan nota ${sale.number}` : `Nota ${sale.number}`,
-    node
+    node,
+    settings
   });
 }
 
@@ -143,7 +173,8 @@ export function openShiftReceipt({ shift, settings }) {
   const node = buildShiftReceipt({ shift, settings });
   receiptDialog({
     title: `Laporan kasir ${formatDate(shift.at)}`,
-    node
+    node,
+    settings
   });
 }
 
@@ -228,7 +259,8 @@ export function openPurchaseReceipt({ purchase, items, settings, copy = false })
   const node = buildPurchaseReceipt({ purchase, items, settings, copy });
   receiptDialog({
     title: copy ? `Salinan barang masuk ${purchase.number}` : `Barang masuk ${purchase.number}`,
-    node
+    node,
+    settings
   });
 }
 
@@ -236,7 +268,8 @@ export function openDebtPaymentReceipt({ payment, debt, settings, copy = false }
   const node = buildDebtPaymentReceipt({ payment, debt, settings, copy });
   receiptDialog({
     title: copy ? `Salinan bukti ${payment.number}` : `Bukti bayar ${payment.number}`,
-    node
+    node,
+    settings
   });
 }
 
@@ -295,6 +328,7 @@ export function openEmoneyReceipt({ transaction, settings, copy = false }) {
   const node = buildEmoneyReceipt({ transaction, settings, copy });
   receiptDialog({
     title: copy ? `Salinan e-money ${transaction.number}` : `Struk e-money ${transaction.number}`,
-    node
+    node,
+    settings
   });
 }

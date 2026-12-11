@@ -1,0 +1,4 @@
+# Artefak alat bantu pengembangan, bukan bagian aplikasi.
+.agents/
+.codex/
+skills-lock.json

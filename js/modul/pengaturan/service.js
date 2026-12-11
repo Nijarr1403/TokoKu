@@ -20,6 +20,12 @@ export function defaultSettings() {
       footer: 'Terima kasih telah berbelanja.',
       showAddress: true
     },
+    printer: {
+      mode: 'browser',
+      host: '127.0.0.1',
+      port: 8080,
+      paperWidth: 58
+    },
     autoLockMinutes: 10,
     allowNegativeStock: false,
     lastBackupAt: null,
@@ -54,7 +60,8 @@ export async function getSettings() {
   return {
     ...defaultSettings(),
     ...saved,
-    receipt: { ...defaultSettings().receipt, ...(saved.receipt || {}) }
+    receipt: { ...defaultSettings().receipt, ...(saved.receipt || {}) },
+    printer: { ...defaultSettings().printer, ...(saved.printer || {}) }
   };
 }
 
@@ -209,6 +216,7 @@ async function writeSettings(patch) {
     ...current,
     ...patch,
     receipt: { ...current.receipt, ...(patch.receipt || {}) },
+    printer: { ...current.printer, ...(patch.printer || {}) },
     updatedAt: new Date().toISOString()
   };
   await db.put('settings', next);
@@ -233,6 +241,29 @@ export async function saveReceipt({ footer, showAddress }) {
     receipt: {
       footer: String(footer ?? '').trim(),
       showAddress: Boolean(showAddress)
+    }
+  });
+}
+
+export async function savePrinter({ mode, host, port, paperWidth }) {
+  requireAdmin();
+  if (!['browser', 'bridge'].includes(mode)) {
+    throw new Error('Mode cetak tidak dikenal.');
+  }
+  const cleanHost = String(host ?? '').trim();
+  if (!cleanHost) throw new Error('Host bridge wajib diisi.');
+  if (/\s/.test(cleanHost)) throw new Error('Host tidak boleh mengandung spasi.');
+  const cleanPort = Number(port);
+  if (!Number.isInteger(cleanPort) || cleanPort < 1 || cleanPort > 65535) {
+    throw new Error('Port harus antara 1 sampai 65535.');
+  }
+  const width = Number(paperWidth) === 80 ? 80 : 58;
+  return writeSettings({
+    printer: {
+      mode,
+      host: cleanHost,
+      port: cleanPort,
+      paperWidth: width
     }
   });
 }
@@ -272,6 +303,18 @@ export async function restorePayload(payload) {
   requireAdmin();
   await backup.restoreBackup(payload);
   return payload;
+}
+
+// Frasa yang wajib diketik untuk menyetujui Reset aplikasi.
+export const RESET_PHRASE = 'RESET TOKO';
+
+export async function resetApp(phrase) {
+  requireAdmin();
+  const typed = String(phrase ?? '').trim().replace(/\s+/g, ' ').toUpperCase();
+  if (typed !== RESET_PHRASE) {
+    throw new Error(`Ketik ${RESET_PHRASE} untuk menyetujui reset.`);
+  }
+  await db.deleteDatabase();
 }
 
 export function backupReminder(settings) {

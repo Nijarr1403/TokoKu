@@ -6,7 +6,7 @@
   background: #fff;
   color: #000;
   font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
-  font-size: 11px;
+  font-size: 10px; /* ±32 kolom di 48mm, cocok dengan ESC/POS */
   line-height: 1.35;
   padding: 4mm 2mm;
 }
@@ -28,8 +28,20 @@
 
 .nota .nota-line {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 6px;
+  column-gap: 6px;
+}
+
+.nota .nota-line > span:first-child {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.nota .nota-line > span:last-child {
+  margin-left: auto;
+  white-space: nowrap;
 }
 
 .nota .nota-void {

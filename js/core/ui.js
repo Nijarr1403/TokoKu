@@ -31,6 +31,7 @@ const ICONS = {
   eye: '<path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12z"/><circle cx="12" cy="12" r="2.5"/>',
   backup: '<path d="M7 18a4 4 0 0 1 0-8 6 6 0 0 1 11.5-1.5A4 4 0 0 1 18 18"/><path d="M12 11v7M9 15l3 3 3-3"/>',
   restore: '<path d="M7 18a4 4 0 0 1 0-8 6 6 0 0 1 11.5-1.5A4 4 0 0 1 18 18"/><path d="M12 18v-7M9 14l3-3 3 3"/>',
+  printer: '<path d="M7 8V4h10v4"/><rect x="4" y="8" width="16" height="8" rx="2"/><path d="M7 13h10v7H7z"/><path d="M8 11h.01"/>',
   chevron: '<path d="M9 6l6 6-6 6"/>'
 };
 

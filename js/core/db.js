@@ -170,6 +170,26 @@ export async function exportAllData() {
   return data;
 }
 
+// Tutup koneksi lalu hapus seluruh database. Dipakai oleh Reset aplikasi.
+export async function deleteDatabase() {
+  if (dbPromise) {
+    try {
+      const db = await dbPromise;
+      db.close();
+    } catch {
+      // Koneksi gagal dibuka: tidak ada yang perlu ditutup.
+    }
+    dbPromise = null;
+  }
+
+  await new Promise((resolve, reject) => {
+    const request = indexedDB.deleteDatabase(DB_NAME);
+    request.onsuccess = () => resolve();
+    request.onerror = () => reject(request.error);
+    request.onblocked = () => reject(new Error('Database sedang dipakai tab lain. Tutup tab TokoKu yang lain lalu coba lagi.'));
+  });
+}
+
 // Tulis seluruh data hasil restore dalam satu transaksi atomik.
 // Data dinormalisasi: hanya tabel yang dikenal, dan tiap record harus punya id/key.
 export function importAllData(data) {

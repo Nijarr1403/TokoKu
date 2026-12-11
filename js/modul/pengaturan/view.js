@@ -5,6 +5,7 @@ import { store } from '../../core/store.js';
 import { ROLES } from '../../core/auth.js';
 import { icon, el, clear, toast, openDialog, confirmDialog, emptyState } from '../../core/ui.js';
 import { formatDateTime } from '../../core/format.js';
+import { buildTestBytes, normalizePrinter, sendToBridge } from '../../core/rawbt.js';
 
 let idCounter = 0;
 
@@ -67,9 +68,11 @@ export function render(container) {
     { id: 'profil', label: 'Profil toko', iconName: 'store', build: buildProfile },
     { id: 'pengguna', label: 'Pengguna', iconName: 'kontak', build: buildUsers },
     { id: 'nota', label: 'Nota', iconName: 'nota', build: buildReceipt },
+    { id: 'printer', label: 'Printer', iconName: 'printer', build: buildPrinter },
     { id: 'kasir', label: 'Kasir', iconName: 'kasir', build: buildCashierPolicy },
     { id: 'kunci', label: 'Kunci otomatis', iconName: 'lock', build: buildAutoLock },
     { id: 'backup', label: 'Backup & data', iconName: 'backup', build: buildBackup },
+    { id: 'reset', label: 'Reset aplikasi', iconName: 'trash', build: buildReset },
     { id: 'log', label: 'Log aktivitas', iconName: 'activity', build: buildLogs }
   ];
 
@@ -400,6 +403,147 @@ async function buildReceipt() {
   return form;
 }
 
+/* ===== Printer ===== */
+async function buildPrinter() {
+  const settings = store.state.settings || (await service.getSettings());
+  const printer = settings.printer || {};
+  const form = el('form', { class: 'card' });
+  form.appendChild(cardHead('Printer thermal', 'Kirim nota langsung ke printer Bluetooth lewat AndroidRawBT atau WinRawBT.'));
+
+  const modeSelect = selectControl([
+    ['browser', 'Cetak lewat browser'],
+    ['bridge', 'Bluetooth via bridge']
+  ], printer.mode || 'browser');
+  const hostInput = el('input', {
+    class: 'input',
+    value: printer.host || '127.0.0.1',
+    maxlength: '100',
+    autocomplete: 'off',
+    spellcheck: 'false'
+  });
+  const portInput = el('input', {
+    class: 'input',
+    type: 'number',
+    min: '1',
+    max: '65535',
+    value: String(printer.port || 8080),
+    inputmode: 'numeric'
+  });
+  const widthSelect = selectControl([
+    ['58', '58 mm (32 kolom)'],
+    ['80', '80 mm (48 kolom)']
+  ], printer.paperWidth || 58);
+
+  const grid = el('div', { class: 'form-grid' });
+  grid.append(
+    field('Mode cetak', modeSelect, {
+      span2: true,
+      hint: 'Mode bridge mengirim ESC/POS langsung tanpa dialog browser.'
+    }),
+    field('Host bridge', hostInput, {
+      hint: 'Gunakan 127.0.0.1 untuk AndroidRawBT di perangkat ini.'
+    }),
+    field('Port', portInput, { hint: 'Default AndroidRawBT: 8080.' }),
+    field('Lebar kertas', widthSelect, {
+      span2: true,
+      hint: 'Menentukan jumlah kolom teks: 32 kolom untuk 58 mm, 48 kolom untuk 80 mm.'
+    })
+  );
+  form.appendChild(grid);
+
+  const origin = window.location.origin === 'null' ? 'file://' : window.location.origin;
+  const hint = el('div', { class: 'inline-note' });
+  hint.appendChild(el('strong', { text: 'Setup singkat. ' }));
+  hint.appendChild(document.createTextNode(
+    'Pair printer di pengaturan Bluetooth Android, buka AndroidRawBT, pilih printer, lalu Start Service. '
+  ));
+  hint.appendChild(document.createTextNode(
+    'Aktifkan AllowAnyOrigin atau tambahkan origin '
+  ));
+  hint.appendChild(el('code', { text: origin }));
+  hint.appendChild(document.createTextNode(
+    ' ke AllowedOrigins. Saat Chrome meminta Local Network Access, pilih Allow. '
+  ));
+  hint.appendChild(document.createTextNode(
+    'Kecualikan app bridge dari optimasi baterai agar service tidak dihentikan sistem.'
+  ));
+  form.appendChild(hint);
+
+  const testStatus = el('div', { class: 'inline-note', hidden: true });
+  form.appendChild(testStatus);
+
+  const errors = errorBox();
+  form.appendChild(errors.node);
+
+  const actions = el('div', { class: 'form-actions' });
+  const test = el('button', { type: 'button', class: 'btn btn-secondary', text: 'Tes koneksi' });
+  const save = el('button', { type: 'submit', class: 'btn btn-primary', text: 'Simpan pengaturan printer' });
+  actions.append(test, save);
+  form.appendChild(actions);
+
+  test.addEventListener('click', async () => {
+    errors.hide();
+    testStatus.hidden = true;
+    const cleanHost = hostInput.value.trim();
+    const cleanPort = Number(portInput.value);
+    if (!cleanHost) {
+      errors.show('Host bridge wajib diisi.');
+      return;
+    }
+    if (!Number.isInteger(cleanPort) || cleanPort < 1 || cleanPort > 65535) {
+      errors.show('Port harus antara 1 sampai 65535.');
+      return;
+    }
+
+    const draft = {
+      mode: 'bridge',
+      host: cleanHost,
+      port: cleanPort,
+      paperWidth: Number(widthSelect.value)
+    };
+    const config = normalizePrinter(draft);
+    test.disabled = true;
+    test.textContent = 'Menguji…';
+    try {
+      const bytes = buildTestBytes(draft, settings.storeName);
+      const result = await sendToBridge(bytes, draft);
+      testStatus.className = 'inline-note';
+      testStatus.textContent = `Koneksi berhasil. ${result.bytesSent} byte dikirim ke ${config.host}:${config.port}. Simpan pengaturan agar dipakai saat mencetak.`;
+      testStatus.hidden = false;
+      toast('Printer terhubung', 'success');
+    } catch (error) {
+      testStatus.className = 'inline-note danger';
+      testStatus.textContent = error.message;
+      testStatus.hidden = false;
+      toast(error.message, 'danger');
+    } finally {
+      test.disabled = false;
+      test.textContent = 'Tes koneksi';
+    }
+  });
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    errors.hide();
+    save.disabled = true;
+    try {
+      await service.savePrinter({
+        mode: modeSelect.value,
+        host: hostInput.value,
+        port: portInput.value,
+        paperWidth: widthSelect.value
+      });
+      toast('Pengaturan printer disimpan', 'success');
+    } catch (error) {
+      errors.show(error.message);
+    } finally {
+      save.disabled = false;
+    }
+  });
+
+  return form;
+}
+
 /* ===== Kebijakan kasir ===== */
 async function buildCashierPolicy() {
   const settings = store.state.settings || (await service.getSettings());
@@ -562,6 +706,74 @@ async function buildBackup({ refresh }) {
   });
 
   return card;
+}
+
+/* ===== Reset aplikasi ===== */
+
+async function buildReset() {
+  const form = el('form', { class: 'card', novalidate: true });
+  form.addEventListener('submit', (event) => event.preventDefault());
+  form.appendChild(cardHead(
+    'Reset aplikasi',
+    'Hapus seluruh data di perangkat ini lalu kembali ke layar setup awal.'
+  ));
+
+  const warn = el('div', { class: 'inline-note danger' });
+  warn.appendChild(el('strong', { text: 'Tidak bisa dibatalkan. ' }));
+  warn.appendChild(document.createTextNode(
+    'Semua pengguna, barang, transaksi, dan pengaturan akan hilang. Unduh backup dulu di bagian Backup & data.'
+  ));
+  form.appendChild(warn);
+
+  const phraseInput = el('input', {
+    class: 'input',
+    type: 'text',
+    autocomplete: 'off',
+    spellcheck: 'false',
+    placeholder: service.RESET_PHRASE
+  });
+  form.appendChild(field(
+    `Ketik ${service.RESET_PHRASE} untuk menyetujui`,
+    phraseInput,
+    { hint: 'Huruf besar atau kecil sama saja. Spasi berlebih diabaikan.' }
+  ));
+
+  const submit = el('button', { type: 'submit', class: 'btn btn-danger', text: 'Reset aplikasi' });
+  submit.disabled = true;
+
+  const isConfirmed = () => phraseInput.value.trim().replace(/\s+/g, ' ').toUpperCase() === service.RESET_PHRASE;
+  phraseInput.addEventListener('input', () => {
+    submit.disabled = !isConfirmed();
+  });
+
+  form.addEventListener('submit', async () => {
+    if (!isConfirmed()) return;
+    const ok = await confirmDialog({
+      title: 'Reset aplikasi',
+      message: 'Seluruh data di perangkat ini akan dihapus permanen. Lanjutkan?',
+      confirmText: 'Hapus semua data',
+      danger: true
+    });
+    if (!ok) return;
+
+    submit.disabled = true;
+    submit.textContent = 'Menghapus…';
+    try {
+      await service.resetApp(phraseInput.value);
+      toast('Data dihapus. Memuat ulang…', 'success');
+      setTimeout(() => window.location.reload(), 900);
+    } catch (error) {
+      toast(error.message, 'danger');
+      submit.textContent = 'Reset aplikasi';
+      submit.disabled = !isConfirmed();
+    }
+  });
+
+  const actions = el('div', { class: 'btn-row' });
+  actions.appendChild(submit);
+  form.appendChild(actions);
+
+  return form;
 }
 
 /* ===== Log aktivitas ===== */
