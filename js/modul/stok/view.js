@@ -4,8 +4,8 @@ import * as service from './service.js';
 import { CSV_TEMPLATE } from './csv.js';
 import { store } from '../../core/store.js';
 import { noteField } from '../../core/note.js';
-import { icon, el, clear, toast, openDialog, confirmDialog, emptyState } from '../../core/ui.js';
-import { rupiah, parseRupiah, formatDateTime } from '../../core/format.js';
+import { icon, el, clear, toast, openDialog, confirmDialog, emptyState, bindThousands } from '../../core/ui.js';
+import { rupiah, parseRupiah, formatDateTime, formatThousands } from '../../core/format.js';
 
 const MOVEMENT_LABELS = {
   initial: 'Stok awal',
@@ -449,19 +449,22 @@ function openProductDrawer({ product = null, categories, units, onSaved }) {
   const minStockInput = el('input', {
     class: 'input',
     inputmode: 'numeric',
-    value: String(product?.minStock ?? 0)
+    value: formatThousands(product?.minStock ?? 0)
   });
   const buyPriceInput = el('input', {
     class: 'input',
     inputmode: 'numeric',
-    value: String(baseTier(product)?.buyPrice ?? 0)
+    value: formatThousands(baseTier(product)?.buyPrice ?? 0)
   });
   const sellPriceInput = el('input', {
     class: 'input',
     inputmode: 'numeric',
-    value: String(baseTier(product)?.sellPrice ?? 0)
+    value: formatThousands(baseTier(product)?.sellPrice ?? 0)
   });
   const stockInput = el('input', { class: 'input', inputmode: 'numeric', value: '0' });
+  for (const input of [minStockInput, buyPriceInput, sellPriceInput, stockInput]) {
+    bindThousands(input);
+  }
 
   form.append(
     field('Nama barang', nameInput, { span2: true }),
@@ -514,23 +517,26 @@ function openProductDrawer({ product = null, categories, units, onSaved }) {
       class: 'input',
       inputmode: 'numeric',
       placeholder: '12',
-      value: tier ? String(tier.contains) : '',
+      value: tier ? formatThousands(tier.contains) : '',
       'aria-label': 'Isi satuan tambahan'
     });
     const tierSell = el('input', {
       class: 'input',
       inputmode: 'numeric',
       placeholder: '0',
-      value: tier ? String(tier.sellPrice) : '',
+      value: tier ? formatThousands(tier.sellPrice) : '',
       'aria-label': 'Harga jual satuan tambahan'
     });
     const tierBuy = el('input', {
       class: 'input',
       inputmode: 'numeric',
       placeholder: '0',
-      value: tier ? String(tier.buyPrice) : '',
+      value: tier ? formatThousands(tier.buyPrice) : '',
       'aria-label': 'Harga beli satuan tambahan'
     });
+    bindThousands(tierContains);
+    bindThousands(tierSell);
+    bindThousands(tierBuy);
     const removeButton = el('button', {
       type: 'button',
       class: 'btn btn-ghost btn-icon btn-sm',
@@ -634,9 +640,10 @@ function openOpnameDialog({ product, onSaved }) {
   const countInput = el('input', {
     class: 'input',
     inputmode: 'numeric',
-    value: String(product.stock),
+    value: formatThousands(product.stock),
     required: true
   });
+  bindThousands(countInput);
   const reasonInput = noteField({
     context: 'opname',
     label: 'Alasan',

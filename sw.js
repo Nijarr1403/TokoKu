@@ -1,6 +1,6 @@
 // Service worker TokoKu: cache-first untuk seluruh aset lokal agar bekerja offline.
 
-const CACHE_NAME = 'tokoku-v11';
+const CACHE_NAME = 'tokoku-v12';
 
 const ASSETS = [
   './',

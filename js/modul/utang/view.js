@@ -4,8 +4,8 @@ import * as service from './service.js';
 import { openDebtPaymentReceipt } from '../nota/receipt.js';
 import { store } from '../../core/store.js';
 import { noteField } from '../../core/note.js';
-import { el, clear, toast, openDialog, emptyState, icon } from '../../core/ui.js';
-import { rupiah, parseRupiah, formatDate, formatDateTime } from '../../core/format.js';
+import { el, clear, toast, openDialog, emptyState, icon, bindThousands } from '../../core/ui.js';
+import { rupiah, parseRupiah, formatDate, formatDateTime, formatThousands } from '../../core/format.js';
 
 const TYPE_LABEL = {
   customer: 'Pelanggan',
@@ -369,8 +369,9 @@ async function openPayDialog(debtId, onChanged) {
   const amountInput = el('input', {
     class: 'input',
     inputmode: 'numeric',
-    value: String(debt.remaining)
+    value: formatThousands(debt.remaining)
   });
+  bindThousands(amountInput);
   const noteInput = noteField({ context: 'debtPayment', label: 'Catatan' });
   const errors = errorBox();
   const form = el('div', { class: 'form-grid' });

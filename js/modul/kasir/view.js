@@ -5,8 +5,8 @@ import { computeCartTotals, validatePayment } from './logic.js';
 import { openSaleReceipt, openShiftReceipt } from '../nota/receipt.js';
 import { store } from '../../core/store.js';
 import { noteField } from '../../core/note.js';
-import { icon, el, clear, toast, openDialog } from '../../core/ui.js';
-import { rupiah, parseRupiah, formatDateTime } from '../../core/format.js';
+import { icon, el, clear, toast, openDialog, bindThousands, setThousands } from '../../core/ui.js';
+import { rupiah, parseRupiah, formatDateTime, formatThousands } from '../../core/format.js';
 
 let activeToken = 0;
 let searchTimer = null;
@@ -138,6 +138,12 @@ export async function render(container) {
       'aria-label': 'Diskon nota'
     });
     noteDiscountRow.append(el('span', { class: 'discount-label', text: 'Diskon nota' }), noteType, noteValue);
+    bindThousands(noteValue, {
+      onChange: () => {
+        noteDiscount.value = parseRupiah(noteValue.value);
+        renderTotals();
+      }
+    });
     cartPanel.appendChild(noteDiscountRow);
 
     const totalsBox = el('div', { class: 'cart-totals' });
@@ -326,16 +332,18 @@ export async function render(container) {
         class: 'input',
         inputmode: 'numeric',
         placeholder: 'Diskon',
-        value: line.discountValue ? String(line.discountValue) : '',
+        value: line.discountValue ? formatThousands(line.discountValue) : '',
         'aria-label': `Diskon ${line.product.name}`
       });
       typeSelect.addEventListener('change', () => {
         line.discountType = typeSelect.value;
         renderCart();
       });
-      valueInput.addEventListener('input', () => {
-        line.discountValue = parseRupiah(valueInput.value);
-        renderTotals();
+      bindThousands(valueInput, {
+        onChange: () => {
+          line.discountValue = parseRupiah(valueInput.value);
+          renderTotals();
+        }
       });
       discountRow.append(el('span', { class: 'discount-label', text: 'Diskon' }), typeSelect, valueInput);
       row.appendChild(discountRow);
@@ -377,10 +385,6 @@ export async function render(container) {
 
     noteType.addEventListener('change', () => {
       noteDiscount.type = noteType.value;
-      renderTotals();
-    });
-    noteValue.addEventListener('input', () => {
-      noteDiscount.value = parseRupiah(noteValue.value);
       renderTotals();
     });
 
@@ -494,7 +498,7 @@ export async function render(container) {
             cart = lines;
             noteDiscount = hold.noteDiscount || { type: 'nominal', value: 0 };
             noteType.value = noteDiscount.type;
-            noteValue.value = noteDiscount.value ? String(noteDiscount.value) : '';
+            setThousands(noteValue, noteDiscount.value || '');
             renderCart();
             handle.close();
             service.removeHold(hold.id).catch(() => {});
@@ -563,22 +567,23 @@ export async function render(container) {
         placeholder: '0'
       }));
       const moneyInput = moneyField.querySelector('input');
+      bindThousands(moneyInput, { onChange: () => updateMoney() });
       const changeBox = el('div', { class: 'pay-change' });
       const quickRow = el('div', { class: 'btn-row' });
       const pasButton = el('button', { type: 'button', class: 'btn btn-secondary btn-sm', text: 'Pas' });
       pasButton.addEventListener('click', () => {
-        if (method === 'debt') moneyInput.value = '0';
-        else moneyInput.value = String(totals.total);
+        if (method === 'debt') setThousands(moneyInput, 0);
+        else setThousands(moneyInput, totals.total);
         updateMoney();
       });
       const fiftyButton = el('button', { type: 'button', class: 'btn btn-secondary btn-sm', text: '50.000' });
       fiftyButton.addEventListener('click', () => {
-        moneyInput.value = '50000';
+        setThousands(moneyInput, 50000);
         updateMoney();
       });
       const hundredButton = el('button', { type: 'button', class: 'btn btn-secondary btn-sm', text: '100.000' });
       hundredButton.addEventListener('click', () => {
-        moneyInput.value = '100000';
+        setThousands(moneyInput, 100000);
         updateMoney();
       });
       quickRow.append(pasButton, fiftyButton, hundredButton);
@@ -587,7 +592,8 @@ export async function render(container) {
       for (const digit of ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0']) {
         const button = el('button', { type: 'button', text: digit });
         button.addEventListener('click', () => {
-          moneyInput.value = `${moneyInput.value}${digit}`.replace(/^0+/, '') || digit;
+          const digits = moneyInput.value.replace(/\D/g, '');
+          setThousands(moneyInput, `${digits}${digit}`);
           updateMoney();
         });
         keypad.appendChild(button);
@@ -595,7 +601,8 @@ export async function render(container) {
       const backspace = el('button', { type: 'button', 'aria-label': 'Hapus angka' });
       backspace.innerHTML = icon('x', 18);
       backspace.addEventListener('click', () => {
-        moneyInput.value = moneyInput.value.slice(0, -1);
+        const digits = moneyInput.value.replace(/\D/g, '');
+        setThousands(moneyInput, digits.slice(0, -1));
         updateMoney();
       });
       keypad.appendChild(backspace);
@@ -739,9 +746,9 @@ export async function render(container) {
           changeBox.hidden = true;
         }
         if (method === 'cash') {
-          moneyInput.value = String(totals.total);
+          setThousands(moneyInput, totals.total);
         } else if (method === 'debt' && previousMethod !== 'debt') {
-          moneyInput.value = '0';
+          setThousands(moneyInput, 0);
         }
         previousMethod = method;
         updateMoney();
@@ -752,8 +759,6 @@ export async function render(container) {
         const state = paymentState();
         payButtonRef.disabled = !state.ok;
       }
-
-      moneyInput.addEventListener('input', updateMoney);
 
       reloadCustomers().catch(() => {});
 
@@ -890,8 +895,8 @@ export async function render(container) {
         return;
       }
 
-      const openingInput = el('input', { class: 'input', inputmode: 'numeric', value: '0' });
-      const physicalInput = el('input', { class: 'input', inputmode: 'numeric', value: '0' });
+      const openingInput = el('input', { class: 'input', inputmode: 'numeric', value: formatThousands(0) });
+      const physicalInput = el('input', { class: 'input', inputmode: 'numeric', value: formatThousands(0) });
       const shiftNote = noteField({ context: 'shift', label: 'Catatan', multiline: true, span2: true });
       const live = el('div', { class: 'shift-summary span-2' });
       const errors = errorBox();
@@ -918,8 +923,8 @@ export async function render(container) {
         );
         live.append(...rows);
       }
-      openingInput.addEventListener('input', renderLive);
-      physicalInput.addEventListener('input', renderLive);
+      bindThousands(openingInput, { onChange: renderLive });
+      bindThousands(physicalInput, { onChange: renderLive });
 
       const form = el('div', { class: 'form-grid' });
       form.append(

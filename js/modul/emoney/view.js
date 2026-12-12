@@ -6,8 +6,8 @@ import * as kontakService from '../kontak/service.js';
 import { openContactForm } from '../kontak/view.js';
 import { store } from '../../core/store.js';
 import { noteField } from '../../core/note.js';
-import { el, clear, toast, openDialog, confirmDialog, emptyState, icon } from '../../core/ui.js';
-import { rupiah, parseRupiah, formatDate, formatDateTime } from '../../core/format.js';
+import { el, clear, toast, openDialog, confirmDialog, emptyState, icon, bindThousands } from '../../core/ui.js';
+import { rupiah, parseRupiah, formatDate, formatDateTime, formatThousands } from '../../core/format.js';
 import { paymentLabel } from '../kasir/logic.js';
 
 let activeToken = 0;
@@ -329,7 +329,7 @@ export async function render(container) {
       const nominalInput = el('input', {
         class: 'input',
         inputmode: 'numeric',
-        value: String(serviceRowItem.sellPrice || 0)
+        value: formatThousands(serviceRowItem.sellPrice || 0)
       });
       const methodSelect = selectControl([
         ['cash', 'Tunai'],
@@ -386,7 +386,7 @@ export async function render(container) {
       }
 
       methodSelect.addEventListener('change', updateMethod);
-      nominalInput.addEventListener('input', updateSummary);
+      bindThousands(nominalInput, { onChange: updateSummary });
       newCustomerButton.addEventListener('click', () => {
         openContactForm({
           type: 'customer',
@@ -1099,9 +1099,12 @@ export async function render(container) {
           .map((row) => [row.id, row.archived ? `${row.name} (arsip)` : row.name]);
         if (options.length === 0) options.push(['', 'Belum ada kategori']);
         categorySelect = selectControl(options, item?.categoryId || options[0][0]);
-        baseInput = el('input', { class: 'input', inputmode: 'numeric', value: String(item?.basePrice ?? 0) });
-        sellInput = el('input', { class: 'input', inputmode: 'numeric', value: String(item?.sellPrice ?? 0) });
-        adminInput = el('input', { class: 'input', inputmode: 'numeric', value: String(item?.adminFee ?? 0) });
+        baseInput = el('input', { class: 'input', inputmode: 'numeric', value: formatThousands(item?.basePrice ?? 0) });
+        sellInput = el('input', { class: 'input', inputmode: 'numeric', value: formatThousands(item?.sellPrice ?? 0) });
+        adminInput = el('input', { class: 'input', inputmode: 'numeric', value: formatThousands(item?.adminFee ?? 0) });
+        bindThousands(baseInput);
+        bindThousands(sellInput);
+        bindThousands(adminInput);
         controls.push(
           field('Kategori', categorySelect),
           field('Harga modal', baseInput),
@@ -1188,6 +1191,7 @@ export async function render(container) {
 
     function openTopUpDialog(partner, onDone) {
       const amount = el('input', { class: 'input', inputmode: 'numeric', value: '0' });
+      bindThousands(amount);
       const note = noteField({ context: 'topup', label: 'Catatan' });
       const errors = errorBox();
       const form = el('div', { class: 'form-grid' });
@@ -1226,7 +1230,8 @@ export async function render(container) {
     }
 
     function openReconcileDialog(partner, onDone) {
-      const actual = el('input', { class: 'input', inputmode: 'numeric', value: String(partner.balance || 0) });
+      const actual = el('input', { class: 'input', inputmode: 'numeric', value: formatThousands(partner.balance || 0) });
+      bindThousands(actual);
       const note = noteField({ context: 'reconcile', label: 'Catatan', placeholder: 'Contoh: hitung ulang aplikasi mitra' });
       const errors = errorBox();
       const form = el('div', { class: 'form-grid' });

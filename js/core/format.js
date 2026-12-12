@@ -43,6 +43,13 @@ export function parseRupiah(text) {
   return parseInt(digits, 10);
 }
 
+// Sisipkan titik tiap tiga digit, contoh 1000 -> "1.000", 1000000000 -> "1.000.000.000".
+// Hanya digit yang dipakai; nol di depan dibuang. Teks kosong tetap kosong.
+export function formatThousands(value) {
+  const digits = String(value ?? '').replace(/\D/g, '').replace(/^0+(?=\d)/, '');
+  return digits.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+}
+
 // Kunci tanggal lokal Jakarta, contoh 20261201. Dipakai untuk nomor nota dan laporan.
 export function dateKey(date = new Date()) {
   const parts = new Intl.DateTimeFormat('en-CA', {

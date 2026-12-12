@@ -1,5 +1,7 @@
 // Helper UI: ikon, toast, dialog, dan pembuat elemen.
 
+import { formatThousands } from './format.js';
+
 const ICONS = {
   dashboard: '<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>',
   kasir: '<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M3 4h2l2.2 10.2a1.5 1.5 0 0 0 1.5 1.2h8.6a1.5 1.5 0 0 0 1.5-1.2L21 8H6"/>',
@@ -73,6 +75,92 @@ export function el(tag, attrs = {}, children = []) {
 
 export function clear(node) {
   while (node.firstChild) node.removeChild(node.firstChild);
+}
+
+// Letakkan kursor sesudah sejumlah digit dari kiri.
+function setCaretByDigits(input, digitCount) {
+  const text = input.value;
+  if (digitCount <= 0) {
+    input.setSelectionRange(0, 0);
+    return;
+  }
+  let seen = 0;
+  for (let index = 0; index < text.length; index += 1) {
+    if (text[index] >= '0' && text[index] <= '9') {
+      seen += 1;
+      if (seen === digitCount) {
+        input.setSelectionRange(index + 1, index + 1);
+        return;
+      }
+    }
+  }
+  input.setSelectionRange(text.length, text.length);
+}
+
+// Isi nilai angka dari kode tanpa memicu event input.
+export function setThousands(input, value) {
+  if (!input) return;
+  const formatted = formatThousands(value);
+  if (input.value !== formatted) input.value = formatted;
+}
+
+// Format titik ribuan langsung saat mengetik. Kursor tetap di posisi digit yang sama.
+export function bindThousands(input, { onChange = null } = {}) {
+  if (!input || input.dataset.thousandsBound === 'true') return input;
+  input.dataset.thousandsBound = 'true';
+
+  const emit = () => {
+    if (typeof onChange === 'function') onChange();
+  };
+
+  input.addEventListener('input', (event) => {
+    if (event.isComposing) return;
+    const raw = input.value;
+    const caret = input.selectionStart ?? raw.length;
+    const digitsBefore = raw.slice(0, caret).replace(/\D/g, '').length;
+    const formatted = formatThousands(raw);
+    if (formatted === raw) {
+      emit();
+      return;
+    }
+    input.value = formatted;
+    setCaretByDigits(input, Math.min(digitsBefore, formatted.replace(/\D/g, '').length));
+    emit();
+  });
+
+  input.addEventListener('keydown', (event) => {
+    if (event.key !== 'Backspace' && event.key !== 'Delete') return;
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const start = input.selectionStart;
+    const end = input.selectionEnd;
+    if (start === null || start !== end) return;
+    const text = input.value;
+
+    if (event.key === 'Backspace') {
+      // Tepat sesudah titik: hapus digit sebelumnya, jangan biarkan titik kembali.
+      if (start < 2 || text[start - 1] !== '.') return;
+      const digitIndex = start - 2;
+      if (text[digitIndex] < '0' || text[digitIndex] > '9') return;
+      event.preventDefault();
+      const digitsBefore = text.slice(0, digitIndex).replace(/\D/g, '').length;
+      input.value = formatThousands(`${text.slice(0, digitIndex)}${text.slice(digitIndex + 1)}`);
+      setCaretByDigits(input, digitsBefore);
+      emit();
+      return;
+    }
+
+    // Tombol Delete tepat sebelum titik: hapus digit sesudahnya.
+    if (start >= text.length || text[start] !== '.') return;
+    const digitIndex = start + 1;
+    if (text[digitIndex] < '0' || text[digitIndex] > '9') return;
+    event.preventDefault();
+    const digitsBefore = text.slice(0, start).replace(/\D/g, '').length;
+    input.value = formatThousands(`${text.slice(0, digitIndex)}${text.slice(digitIndex + 1)}`);
+    setCaretByDigits(input, digitsBefore);
+    emit();
+  });
+
+  return input;
 }
 
 export function toast(message, kind = 'info') {

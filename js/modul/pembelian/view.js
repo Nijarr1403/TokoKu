@@ -8,8 +8,8 @@ import * as stokService from '../stok/service.js';
 import { openPurchaseReceipt } from '../nota/receipt.js';
 import { store } from '../../core/store.js';
 import { noteField } from '../../core/note.js';
-import { el, clear, toast, openDialog, confirmDialog, emptyState, icon } from '../../core/ui.js';
-import { rupiah, parseRupiah, formatDate, formatDateTime } from '../../core/format.js';
+import { el, clear, toast, openDialog, confirmDialog, emptyState, icon, bindThousands, setThousands } from '../../core/ui.js';
+import { rupiah, parseRupiah, formatDate, formatDateTime, formatThousands } from '../../core/format.js';
 
 let activeToken = 0;
 let searchTimer = null;
@@ -286,8 +286,10 @@ async function openPurchaseForm({ onSaved = null } = {}) {
     const row = el('div', { class: 'purchase-line' });
     const productSelect = el('select', { class: 'select' });
     const tierSelect = el('select', { class: 'select' });
-    const qtyInput = el('input', { class: 'input', inputmode: 'numeric', value: '1', 'aria-label': 'Jumlah' });
-    const priceInput = el('input', { class: 'input', inputmode: 'numeric', value: '0', 'aria-label': 'Harga beli per satuan' });
+    const qtyInput = el('input', { class: 'input', inputmode: 'numeric', value: formatThousands(1), 'aria-label': 'Jumlah' });
+    const priceInput = el('input', { class: 'input', inputmode: 'numeric', value: formatThousands(0), 'aria-label': 'Harga beli per satuan' });
+    bindThousands(qtyInput, { onChange: () => updateSubtotal() });
+    bindThousands(priceInput, { onChange: () => updateSubtotal() });
     const subtotal = el('strong', { text: rupiah(0) });
     const lineTotal = el('div', { class: 'purchase-line-subtotal' }, [
       el('span', { text: 'Subtotal' }),
@@ -314,7 +316,7 @@ async function openPurchaseForm({ onSaved = null } = {}) {
       clear(tierSelect);
       if (!product) {
         tierSelect.appendChild(el('option', { value: '', text: 'Pilih barang dulu' }));
-        priceInput.value = '0';
+        setThousands(priceInput, 0);
         return;
       }
       for (const tier of product.unitTiers || []) {
@@ -335,7 +337,7 @@ async function openPurchaseForm({ onSaved = null } = {}) {
 
     function updatePriceFromTier() {
       const tier = currentTier();
-      priceInput.value = String(tier?.buyPrice ?? 0);
+      setThousands(priceInput, tier?.buyPrice ?? 0);
       updateSubtotal();
     }
 
@@ -351,8 +353,6 @@ async function openPurchaseForm({ onSaved = null } = {}) {
       updateSubtotal();
     });
     tierSelect.addEventListener('change', updatePriceFromTier);
-    qtyInput.addEventListener('input', updateSubtotal);
-    priceInput.addEventListener('input', updateSubtotal);
 
     const removeButton = el('button', {
       type: 'button',
